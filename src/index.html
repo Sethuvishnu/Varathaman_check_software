@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payment Processor</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f5;color:#1a1a1a;font-size:13px;}
+.titlebar{background:#1a1a1a;color:#fff;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;-webkit-app-region:drag;user-select:none;}
+.titlebar h1{font-size:14px;font-weight:500;letter-spacing:0.02em;}
+.titlebar-right{display:flex;align-items:center;gap:10px;-webkit-app-region:no-drag;}
+.sync-badge{font-size:10px;padding:3px 9px;border-radius:20px;font-weight:500;cursor:pointer;transition:background 0.15s;}
+.sync-ok{background:#22543d;color:#9ae6b4;}
+.sync-warn{background:#744210;color:#fbd38d;}
+.sync-loading{background:#2a4365;color:#90cdf4;}
+.sync-err{background:#742a2a;color:#fc8181;}
+.app{max-width:1200px;margin:0 auto;padding:1.5rem;}
+.header{margin-bottom:1.25rem;}
+.header p{font-size:12px;color:#666;margin-top:3px;}
+.upload-zone{border:1.5px dashed #ccc;border-radius:10px;padding:1.5rem;text-align:center;background:#fafafa;cursor:pointer;transition:border-color 0.15s,background 0.15s;margin-bottom:1.25rem;}
+.upload-zone:hover,.upload-zone.drag{border-color:#378ADD;background:#E6F1FB;}
+.upload-zone input[type=file]{display:none;}
+.upload-zone h3{font-size:14px;font-weight:500;margin-bottom:2px;}
+.upload-zone p{font-size:12px;color:#888;}
+.config-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:1rem;}
+.config-card{background:#fff;border:0.5px solid #e0e0e0;border-radius:8px;padding:11px 13px;}
+.config-card label{display:block;font-size:10px;color:#888;margin-bottom:7px;text-transform:uppercase;letter-spacing:0.05em;font-weight:500;}
+.config-card input[type=number]{width:100%;border:0.5px solid #ddd;border-radius:6px;padding:5px 9px;font-size:14px;background:#fafafa;color:#1a1a1a;font-family:monospace;}
+.config-card input[type=number]:focus{outline:none;border-color:#378ADD;}
+.slider-row{display:flex;align-items:center;gap:8px;}
+.slider-row input[type=range]{flex:1;}
+.badge{font-size:20px;font-weight:500;min-width:28px;text-align:center;color:#185FA5;font-family:monospace;}
+.hint{font-size:11px;color:#999;margin-top:4px;}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:1.25rem;}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border:0.5px solid #ddd;border-radius:6px;background:#fff;font-size:13px;font-weight:500;cursor:pointer;color:#1a1a1a;transition:background 0.12s;}
+.btn:hover{background:#f5f5f5;}
+.btn-success{background:#2d6a0e;color:white;border-color:#2d6a0e;}
+.btn-success:hover{background:#1e4a09;}
+.btn-primary{background:#185FA5;color:white;border-color:#185FA5;}
+.btn-primary:hover{background:#0c447c;}
+.filename-tag{background:#f5f5f5;border:0.5px solid #e0e0e0;border-radius:6px;padding:4px 10px;font-size:12px;color:#888;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.25rem;}
+.stat{background:#fff;border:0.5px solid #e0e0e0;border-radius:8px;padding:10px 12px;}
+.stat-label{font-size:10px;color:#888;margin-bottom:3px;text-transform:uppercase;letter-spacing:0.04em;}
+.stat-value{font-size:18px;font-weight:500;}
+.stat-value.blue{color:#185FA5;}
+.section-title{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;margin-top:1.25rem;}
+.table-wrap{overflow-x:auto;border:0.5px solid #e0e0e0;border-radius:10px;margin-bottom:0.5rem;}
+table{width:100%;border-collapse:collapse;}
+th{background:#f5f5f5;font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;color:#888;padding:8px;text-align:right;border-bottom:0.5px solid #e0e0e0;white-space:nowrap;}
+th.l{text-align:left;}
+td{font-size:11px;padding:5px 8px;text-align:right;border-bottom:0.5px solid #f0f0f0;color:#1a1a1a;white-space:nowrap;}
+td.l{text-align:left;}
+tr:last-child td{border-bottom:none;}
+tr.subtotal td{font-weight:500;background:#E6F1FB;border-top:0.5px solid #B5D4F4;border-bottom:0.5px solid #B5D4F4;color:#0C447C;font-size:11px;}
+tr.grand-total td{font-weight:500;background:#f5f5f5;border-top:1px solid #ddd;}
+tr.summary-total td{font-weight:500;background:#f5f5f5;border-top:1px solid #ddd;}
+.alert{border-radius:8px;padding:9px 13px;font-size:13px;margin-bottom:1rem;}
+.alert-err{background:#FCEBEB;color:#A32D2D;border:0.5px solid #F7C1C1;}
+.alert-info{background:#E6F1FB;color:#185FA5;border:0.5px solid #B5D4F4;}
+.alert-success{background:#ebfcf0;color:#1a6630;border:0.5px solid #b5e8c4;}
+.excel-note{font-size:12px;color:#888;margin-top:6px;}
+.config-card.wide{grid-column:1/-1;}
+.note-cell{color:#A32D2D;font-weight:500;}
+.hol-editor{display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;padding-right:4px;margin-bottom:8px;}
+.hol-row{display:flex;gap:6px;align-items:center;}
+.hol-row input[type=date]{flex:0 0 145px;border:0.5px solid #ddd;border-radius:6px;padding:5px 7px;font-size:12px;background:#fafafa;color:#1a1a1a;font-family:monospace;}
+.hol-row input[type=text]{flex:1;min-width:0;border:0.5px solid #ddd;border-radius:6px;padding:5px 7px;font-size:12px;background:#fafafa;color:#1a1a1a;}
+.hol-row input:focus{outline:none;border-color:#378ADD;}
+.hol-del{background:none;border:0.5px solid #ddd;border-radius:6px;color:#A32D2D;cursor:pointer;font-size:12px;padding:4px 8px;flex:0 0 auto;}
+.hol-del:hover{background:#FCEBEB;}
+.cal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:1rem;}
+.cal-card{border:0.5px solid #e0e0e0;border-radius:10px;padding:10px;background:#fff;}
+.cal-title{font-size:12px;font-weight:600;margin-bottom:8px;text-align:center;color:#1a1a1a;}
+.cal-table{width:100%;border-collapse:collapse;}
+.cal-table th{font-size:9px;color:#999;padding:3px 0;text-align:center;font-weight:500;}
+.cal-table td{font-size:10px;text-align:center;padding:5px 2px;border-radius:4px;color:#1a1a1a;cursor:pointer;transition:background 0.1s;}
+.cal-table td:not(:empty):hover{background:#E6F1FB;outline:1px dashed #378ADD;}
+.cal-day-holiday{background:#FCEBEB;color:#A32D2D;font-weight:500;}
+.cal-day-fixed{cursor:default;}
+.cal-day-fixed:hover{background:#FCEBEB !important;outline:none !important;}
+.cal-day-cheque{box-shadow:inset 0 0 0 1.5px #185FA5;font-weight:600;}
+.cal-legend{font-size:10px;margin-top:8px;color:#888;line-height:1.6;}
+.cal-legend .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle;}
+.hol-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.hol-actions{display:flex;gap:6px;align-items:center;}
+.update-status{font-size:11px;color:#888;}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid #90cdf4;border-top-color:#2b6cb0;border-radius:50%;animation:spin 0.7s linear infinite;vertical-align:middle;margin-right:4px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <h1>💳 Payment Processor</h1>
+  <div class="titlebar-right">
+    <span id="syncBadge" class="sync-badge sync-loading" onclick="triggerHolidaySync()" title="Click to refresh holidays from internet">
+      <span class="spinner"></span>Checking holidays...
+    </span>
+  </div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <p>Generates one Excel file: invoice detail table + cheque summary. Holidays auto-update from the internet yearly.</p>
+  </div>
+
+  <div id="msg"></div>
+
+  <div class="upload-zone" id="dz" onclick="document.getElementById('fi').click()">
+    <input type="file" id="fi" accept=".xlsx,.xls" onchange="handleFile(this.files[0])">
+    <h3>📂 Drop Excel file here or click to browse</h3>
+    <p>Raw GST purchase report — IMPORT sheet</p>
+  </div>
+
+  <div id="cfg" style="display:none">
+    <div class="config-grid">
+      <div class="config-card">
+        <label>Payment terms (days)</label>
+        <input type="number" id="payDays" value="60" min="1" max="365" oninput="db()">
+        <div class="hint">Due date = invoice date + N days</div>
+      </div>
+      <div class="config-card">
+        <label>Number of groups</label>
+        <div class="slider-row">
+          <input type="range" id="sl" min="1" max="30" value="9" step="1" oninput="syncSl(this.value);db()">
+          <span class="badge" id="bdg">9</span>
+        </div>
+        <input type="number" id="ng" value="9" min="1" max="99" style="margin-top:7px" oninput="syncIn(this.value);db()">
+        <div class="hint">Invoices split into this many cheque groups</div>
+      </div>
+      <div class="config-card">
+        <label>Starting cheque number</label>
+        <input type="number" id="sch" value="412" min="1" oninput="db()">
+        <div class="hint">First CH-NO in the output</div>
+      </div>
+      <div class="config-card wide">
+        <div class="hol-header">
+          <label style="margin:0">Festival / Govt Holidays (India) — auto-updated</label>
+          <div class="hol-actions">
+            <span class="update-status" id="holStatus"></span>
+            <button class="btn btn-primary" type="button" onclick="triggerHolidaySync()" style="padding:4px 10px;font-size:11px">🔄 Update from Internet</button>
+            <button class="btn" type="button" onclick="addHoliday()" style="padding:4px 10px;font-size:11px">+ Add</button>
+          </div>
+        </div>
+        <div class="hol-editor" id="holidayEditor"></div>
+        <div class="hint">Sundays and 2nd &amp; 4th Saturdays are always auto-detected. Festival holidays are fetched fresh from the internet when available — you can also add/edit/remove manually. Any cheque date falling on a holiday shifts to the next working day.</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <span id="ftag" class="filename-tag"></span>
+      <button class="btn btn-success" id="dlBtn" style="display:none" onclick="downloadExcel()">Download Excel ↓</button>
+      <button class="btn" onclick="resetApp()">Clear</button>
+    </div>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script src="../node_modules/xlsx/dist/xlsx.full.min.js"></script>
+<script>
+// ─────────────────────────────────────────────
+//  State
+// ─────────────────────────────────────────────
+let rawData = null, allRec = null, groups = null, fileName = '', timer = null;
+let holidayList = [];
+
+const DEFAULT_HOLIDAYS = [
+  {date:'2025-01-14',name:'Pongal / Makar Sankranti'},{date:'2025-01-26',name:'Republic Day'},
+  {date:'2025-03-14',name:'Holi'},{date:'2025-03-31',name:'Eid-ul-Fitr'},
+  {date:'2025-04-14',name:'Dr. Ambedkar Jayanti'},{date:'2025-04-18',name:'Good Friday'},
+  {date:'2025-08-15',name:'Independence Day'},{date:'2025-10-02',name:'Gandhi Jayanti'},
+  {date:'2025-10-21',name:'Diwali'},{date:'2025-11-05',name:'Guru Nanak Jayanti'},
+  {date:'2025-12-25',name:'Christmas'},
+  {date:'2026-01-14',name:'Pongal / Makar Sankranti'},{date:'2026-01-26',name:'Republic Day'},
+  {date:'2026-03-04',name:'Holi'},{date:'2026-03-20',name:'Eid-ul-Fitr (tentative)'},
+  {date:'2026-04-03',name:'Good Friday'},{date:'2026-08-15',name:'Independence Day'},
+  {date:'2026-10-02',name:'Gandhi Jayanti'},{date:'2026-11-08',name:'Diwali'},
+  {date:'2026-11-25',name:'Guru Nanak Jayanti'},{date:'2026-12-25',name:'Christmas'}
+];
+
+// ─────────────────────────────────────────────
+//  Holiday sync with API (via Electron main)
+// ─────────────────────────────────────────────
+async function initHolidays() {
+  // 1. Load stored holidays first (instant, offline)
+  const stored = await window.electronAPI.getHolidays();
+  const meta = await window.electronAPI.getHolidayMeta();
+
+  if (stored && stored.length > 0) {
+    holidayList = stored;
+    const savedAt = meta.savedAt ? new Date(meta.savedAt) : null;
+    const ageHours = savedAt ? (Date.now() - savedAt) / 3600000 : Infinity;
+    if (ageHours < 24 * 30) { // Less than 30 days old — skip auto-sync
+      setSyncBadge('ok', savedAt);
+      renderHolidayEditor();
+      return;
+    }
+  } else {
+    holidayList = DEFAULT_HOLIDAYS.map(h => ({...h}));
+    renderHolidayEditor();
+  }
+
+  // 2. Try to fetch fresh holidays from API
+  await triggerHolidaySync(true);
+}
+
+async function triggerHolidaySync(silent = false) {
+  setSyncBadge('loading');
+  const currentYear = new Date().getFullYear();
+  const years = [currentYear, currentYear + 1];
+  try {
+    const apiHolidays = await window.electronAPI.fetchHolidaysAPI(years);
+    if (apiHolidays && apiHolidays.length > 0) {
+      // Merge: keep any user-added holidays not in API, replace API-covered years
+      const apiYears = new Set(years.map(String));
+      const userCustom = holidayList.filter(h => {
+        if (!h.date) return false;
+        const yr = h.date.slice(0, 4);
+        return !apiYears.has(yr); // Keep holidays from other years
+      });
+      holidayList = [...userCustom, ...apiHolidays]
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      await window.electronAPI.saveHolidays(holidayList);
+      setSyncBadge('ok', new Date());
+      if (!silent) showHolStatus(`✅ Updated ${apiHolidays.length} Indian holidays for ${years.join(' & ')}`);
+    } else {
+      setSyncBadge('warn', null);
+      if (!silent) showHolStatus('⚠️ Could not reach holiday server — using saved data');
+    }
+  } catch (e) {
+    setSyncBadge('err', null);
+    if (!silent) showHolStatus('❌ Network error — using saved data');
+  }
+  renderHolidayEditor();
+  db();
+}
+
+function setSyncBadge(state, date) {
+  const el = document.getElementById('syncBadge');
+  el.className = 'sync-badge';
+  if (state === 'ok') {
+    const d = date ? new Date(date).toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'}) : '';
+    el.className += ' sync-ok';
+    el.innerHTML = `✅ Holidays synced${d ? ' · ' + d : ''}`;
+    el.title = 'Holidays are up to date. Click to refresh.';
+  } else if (state === 'loading') {
+    el.className += ' sync-loading';
+    el.innerHTML = '<span class="spinner"></span>Syncing holidays...';
+    el.title = 'Fetching latest Indian holidays...';
+  } else if (state === 'warn') {
+    el.className += ' sync-warn';
+    el.innerHTML = '⚠️ Offline — using saved holidays';
+    el.title = 'Could not reach server. Click to retry.';
+  } else if (state === 'err') {
+    el.className += ' sync-err';
+    el.innerHTML = '❌ Sync failed — click to retry';
+    el.title = 'Click to retry holiday sync.';
+  }
+}
+
+function showHolStatus(msg) {
+  const el = document.getElementById('holStatus');
+  el.textContent = msg;
+  setTimeout(() => { el.textContent = ''; }, 5000);
+}
+
+// ─────────────────────────────────────────────
+//  Holiday editor UI
+// ─────────────────────────────────────────────
+function renderHolidayEditor() {
+  const el = document.getElementById('holidayEditor');
+  el.innerHTML = holidayList.map((h, i) => `
+    <div class="hol-row">
+      <input type="date" value="${h.date || ''}" onchange="updateHoliday(${i},'date',this.value)">
+      <input type="text" value="${(h.name || '').replace(/"/g, '&quot;')}" placeholder="Holiday name" onchange="updateHoliday(${i},'name',this.value)">
+      <button type="button" class="hol-del" onclick="removeHoliday(${i})">✕</button>
+    </div>`).join('');
+}
+
+function addHoliday() { holidayList.push({date:'',name:''}); renderHolidayEditor(); }
+
+function updateHoliday(i, field, val) {
+  holidayList[i][field] = val;
+  window.electronAPI.saveHolidays(holidayList);
+  db();
+}
+
+function removeHoliday(i) {
+  holidayList.splice(i, 1);
+  renderHolidayEditor();
+  window.electronAPI.saveHolidays(holidayList);
+  db();
+}
+
+// ─────────────────────────────────────────────
+//  Core logic
+// ─────────────────────────────────────────────
+function syncSl(v) { document.getElementById('bdg').textContent = v; document.getElementById('ng').value = v; }
+function syncIn(v) { const n = Math.max(1, Math.min(99, parseInt(v) || 1)); document.getElementById('sl').value = Math.min(n, 30); document.getElementById('bdg').textContent = n; }
+function db() { clearTimeout(timer); timer = setTimeout(process, 300); }
+
+const dz = document.getElementById('dz');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+
+function msg(t, type = 'err') { document.getElementById('msg').innerHTML = `<div class="alert alert-${type}">${t}</div>`; }
+function clearMsg() { document.getElementById('msg').innerHTML = ''; }
+
+function handleFile(file) {
+  if (!file) return;
+  fileName = file.name;
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'array', cellDates:true});
+      const sn = wb.SheetNames.find(s => s === 'IMPORT') || wb.SheetNames[0];
+      rawData = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, defval:null});
+      allRec = null;
+      document.getElementById('cfg').style.display = 'block';
+      document.getElementById('ftag').textContent = file.name;
+      clearMsg(); process();
+    } catch(e) { msg('Could not read file: ' + e.message); }
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function parseRaw(data) {
+  let hr = -1;
+  for (let i = 0; i < Math.min(data.length, 10); i++) {
+    const row = data[i]; if (!row) continue;
+    const j = row.filter(Boolean).join(' ').toLowerCase();
+    if (j.includes('invoice') && (j.includes('net') || j.includes('before'))) { hr = i; break; }
+  }
+  if (hr === -1) for (let i = 0; i < Math.min(data.length, 10); i++) {
+    const row = data[i]; if (!row) continue;
+    const j = row.filter(Boolean).join(' ').toLowerCase();
+    if (['docid','invoice no','invoice date'].some(k => j.includes(k))) { hr = i; break; }
+  }
+  if (hr === -1) throw new Error('Cannot find header row.');
+  const hds = data[hr].map(h => h ? String(h).trim().toLowerCase() : '');
+  function fc(ns) { for (const n of ns) { const i = hds.findIndex(h => h.includes(n)); if (i !== -1) return i; } return -1; }
+  const iNC = fc(['invoice no','invoice_no']), iDC = fc(['invoice date','inv date','doc.date','doc date']);
+  const ntC = fc(['net']), btC = fc(['before tax','beforetax']), cgC = fc(['cgst']), sgC = fc(['sgst']);
+  const igC = fc(['igst']), tcC = fc(['tcs']), txC = fc(['tax']);
+  if (ntC === -1 && btC === -1) throw new Error('Cannot find Net column.');
+  const vC = ntC !== -1 ? ntC : btC, bvC = btC !== -1 ? btC : ntC;
+  const recs = [];
+  for (let i = hr + 1; i < data.length; i++) {
+    const row = data[i];
+    if (!row || row.every(c => c === null || c === undefined || c === '')) continue;
+    const inv = iNC !== -1 ? row[iNC] : null; if (!inv) continue;
+    const s = String(inv).trim(); if (!s || /grand|total/i.test(s)) continue;
+    let d = iDC !== -1 ? row[iDC] : null; if (!d) continue;
+    if (typeof d === 'number') { const p = XLSX.SSF.parse_date_code(d); d = new Date(p.y, p.m-1, p.d); }
+    else if (!(d instanceof Date)) d = new Date(d);
+    if (isNaN(d.getTime())) continue;
+    const net = parseFloat(row[vC]) || 0; if (net === 0) continue;
+    recs.push({invNo:s, invDate:d, tax:txC !== -1 ? (row[txC] || '') : '',
+      beforeTax:bvC !== -1 ? (parseFloat(row[bvC]) || 0) : 0,
+      cgst:cgC !== -1 ? (parseFloat(row[cgC]) || 0) : 0,
+      sgst:sgC !== -1 ? (parseFloat(row[sgC]) || 0) : 0,
+      igst:igC !== -1 ? (parseFloat(row[igC]) || 0) : 0,
+      tcs:tcC !== -1 ? (parseFloat(row[tcC]) || 0) : 0, net});
+  }
+  if (recs.length === 0) throw new Error('No invoice records found.');
+  return recs;
+}
+
+function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
+function fmt(d) { return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`; }
+function fN(n) { if (n === '' || n === null || n === undefined || n === 0) return ''; return Number(n).toLocaleString('en-IN'); }
+function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+function buildHolidayMap() {
+  const map = new Map();
+  holidayList.forEach(h => { if (h.date && /^\d{4}-\d{2}-\d{2}$/.test(h.date)) map.set(h.date, h.name || 'Holiday'); });
+  return map;
+}
+
+function holidayReason(d, holidayMap) {
+  const day = d.getDay();
+  if (day === 0) return 'Sunday';
+  if (day === 6) { const wk = Math.ceil(d.getDate() / 7); if (wk === 2) return '2nd Saturday'; if (wk === 4) return '4th Saturday'; }
+  if (holidayMap.has(ymd(d))) return holidayMap.get(ymd(d));
+  return null;
+}
+
+function nextWorkingDay(d, holidayMap) {
+  let cur = new Date(d), shifted = false, reason = null;
+  while (true) {
+    const why = holidayReason(cur, holidayMap);
+    if (!why) break;
+    if (!reason) reason = why;
+    cur = addDays(cur, 1); shifted = true;
+  }
+  return {date:cur, shifted, reason, original:d};
+}
+
+function splitGroups(recs, payDays, n, holidayMap) {
+  const wd = recs.map(r => ({...r, dueDate:addDays(r.invDate, payDays)}));
+  wd.sort((a, b) => a.dueDate - b.dueDate);
+  const tot = wd.length, act = Math.min(n, tot), base = Math.floor(tot / act), rem = tot % act;
+  const gs = []; let idx = 0;
+  for (let g = 0; g < act; g++) {
+    const sz = base + (g < rem ? 1 : 0), sl = wd.slice(idx, idx + sz); idx += sz;
+    const endDate = sl[sl.length - 1].dueDate;
+    const adj = nextWorkingDay(endDate, holidayMap);
+    let holidayNote = '';
+    if (adj.shifted) holidayNote = `Due date ${fmt(endDate)} falls on ${adj.reason} — cheque shifted to ${fmt(adj.date)}`;
+    gs.push({records:sl, endDate, chequeDate:adj.date, shifted:adj.shifted, holidayNote, total:sl.reduce((s,r) => s + r.net, 0)});
+  }
+  return gs;
+}
+
+function process() {
+  clearMsg(); if (!rawData) return;
+  const payDays = parseInt(document.getElementById('payDays').value) || 60;
+  const numG = parseInt(document.getElementById('ng').value) || 9;
+  const startCH = parseInt(document.getElementById('sch').value) || 412;
+  const holidayMap = buildHolidayMap();
+  try {
+    if (!allRec) allRec = parseRaw(rawData);
+    groups = splitGroups(allRec, payDays, numG, holidayMap);
+    renderPreview(groups, startCH, holidayMap);
+    document.getElementById('dlBtn').style.display = 'inline-flex';
+  } catch(e) { msg(e.message); document.getElementById('results').innerHTML = ''; allRec = null; }
+}
+
+// ─────────────────────────────────────────────
+//  Calendar rendering
+// ─────────────────────────────────────────────
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+function buildCalendarMonth(year, month, holidayMap, chequeDates) {
+  const first = new Date(year, month, 1);
+  const startDow = first.getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  let html = `<div class="cal-card"><div class="cal-title">${MONTH_NAMES[month]} ${year}</div><table class="cal-table"><thead><tr>` +
+    ['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => `<th>${d}</th>`).join('') + '</tr></thead><tbody><tr>';
+  for (let i = 0; i < startDow; i++) html += '<td></td>';
+  let col = startDow, legend = [];
+  for (let day = 1; day <= daysInMonth; day++) {
+    const d = new Date(year, month, day);
+    const key = ymd(d);
+    const reason = holidayReason(d, holidayMap);
+    const isCustom = holidayMap.has(key);
+    const cls = [];
+    if (reason) { cls.push('cal-day-holiday'); if (!isCustom) cls.push('cal-day-fixed'); legend.push(`${fmt(d)} — ${reason}`); }
+    if (chequeDates.has(key)) cls.push('cal-day-cheque');
+    const click = (reason && !isCustom) ? '' : ` onclick="toggleCalendarDay(${year},${month},${day})"`;
+    html += `<td class="${cls.join(' ')}" title="${reason || 'Click to mark as holiday'}"${click}>${day}</td>`;
+    col++; if (col === 7) { html += '</tr><tr>'; col = 0; }
+  }
+  while (col > 0 && col < 7) { html += '<td></td>'; col++; }
+  html += '</tr></tbody></table>';
+  if (legend.length) html += `<div class="cal-legend">${legend.map(li => `<div><span class="dot" style="background:#A32D2D"></span>${li}</div>`).join('')}</div>`;
+  for (const k of chequeDates) {
+    if (k.startsWith(`${year}-${String(month+1).padStart(2,'0')}`)) {
+      html += `<div class="cal-legend"><span class="dot" style="border:1.5px solid #185FA5;background:transparent"></span>Box = cheque issue date</div>`;
+      break;
+    }
+  }
+  html += '</div>';
+  return html;
+}
+
+function toggleCalendarDay(year, month, day) {
+  const date = new Date(year, month, day);
+  const key = ymd(date);
+  const idx = holidayList.findIndex(h => h.date === key);
+  if (idx !== -1) {
+    if (confirm(`Remove "${holidayList[idx].name || 'Holiday'}" on ${fmt(date)} from the holiday list?`)) {
+      holidayList.splice(idx, 1);
+      renderHolidayEditor();
+      window.electronAPI.saveHolidays(holidayList);
+      db();
+    }
+    return;
+  }
+  const day0 = date.getDay();
+  if (day0 === 0 || (day0 === 6 && [2,4].includes(Math.ceil(day / 7)))) {
+    alert(`${fmt(date)} is automatically a bank holiday (Sunday / 2nd & 4th Saturday) and doesn't need to be added.`);
+    return;
+  }
+  const name = prompt(`Mark ${fmt(date)} as a holiday — enter a name:`, 'Holiday');
+  if (name === null) return;
+  holidayList.push({date:key, name:name.trim() || 'Holiday'});
+  holidayList.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  renderHolidayEditor();
+  window.electronAPI.saveHolidays(holidayList);
+  db();
+}
+
+function buildCalendarSection(gs, holidayMap) {
+  const monthSet = new Set(), chequeDates = new Set(), chequeYears = new Set();
+  gs.forEach(g => {
+    monthSet.add(`${g.endDate.getFullYear()}-${g.endDate.getMonth()}`);
+    monthSet.add(`${g.chequeDate.getFullYear()}-${g.chequeDate.getMonth()}`);
+    chequeDates.add(ymd(g.chequeDate));
+    chequeYears.add(g.chequeDate.getFullYear());
+    chequeYears.add(g.endDate.getFullYear());
+  });
+  const holidayYears = new Set(holidayList.map(h => h.date && h.date.slice(0,4)).filter(Boolean));
+  const missingYears = [...chequeYears].filter(y => !holidayYears.has(String(y))).sort();
+  let warning = '';
+  if (missingYears.length) {
+    warning = `<div class="alert alert-err">⚠️ No holidays found for ${missingYears.join(', ')}. Click "🔄 Update from Internet" to fetch them automatically.</div>`;
+  }
+  const months = [...monthSet].map(s => { const [y,m] = s.split('-').map(Number); return {y,m}; }).sort((a,b) => a.y - b.y || a.m - b.m);
+  const cards = months.map(({y,m}) => buildCalendarMonth(y, m, holidayMap, chequeDates)).join('');
+  return `<div class="section-title">Holiday calendar</div>${warning}<div class="hint" style="margin-bottom:8px">Click any date to mark it as a holiday or remove one you've added. Sundays and 2nd/4th Saturdays are automatic.</div><div class="cal-grid">${cards}</div>`;
+}
+
+// ─────────────────────────────────────────────
+//  Preview render
+// ─────────────────────────────────────────────
+function renderPreview(gs, startCH, holidayMap) {
+  const totInv = gs.reduce((s,g) => s + g.records.length, 0);
+  const grand = gs.reduce((s,g) => s + g.total, 0);
+  let detRows = '';
+  gs.forEach((g, gi) => {
+    g.records.forEach(r => {
+      detRows += `<tr>
+        <td class="l" style="font-size:10px">${r.invNo}</td>
+        <td>${fmt(r.invDate)}</td><td>${r.tax}</td>
+        <td>${fN(r.beforeTax)}</td><td>${fN(r.cgst)}</td><td>${fN(r.sgst)}</td>
+        <td>${fN(r.igst)}</td><td>${fN(r.tcs)}</td><td>${fN(r.net)}</td>
+        <td>${(r.beforeTax * 0.001).toFixed(3)}</td>
+        <td${g.shifted ? ' class="note-cell"' : ''}>${fmt(g.chequeDate)}</td><td>60</td><td></td><td></td>
+        <td>${(r.beforeTax * 0.02).toFixed(2)}</td>
+      </tr>`;
+    });
+    const sub = g.records.reduce((s,r) => s + r.net, 0);
+    detRows += `<tr class="subtotal"><td class="l" colspan="8">Group ${gi+1} subtotal — ${g.records.length} invoices</td>
+      <td>${Math.round(sub).toLocaleString('en-IN')}</td><td class="l note-cell" colspan="6">${g.holidayNote}</td></tr>`;
+  });
+  let sumRows = '';
+  gs.forEach((g, gi) => {
+    sumRows += `<tr><td>${gi+1}</td><td>${startCH+gi}</td><td${g.shifted ? ' class="note-cell"' : ''}>${fmt(g.chequeDate)}</td>
+      <td>${Math.round(g.total).toLocaleString('en-IN')}</td><td></td><td></td><td></td>
+      <td class="l note-cell" style="font-size:10px">${g.holidayNote}</td></tr>`;
+  });
+
+  document.getElementById('results').innerHTML = `
+    <div class="stats-row">
+      <div class="stat"><div class="stat-label">Total invoices</div><div class="stat-value blue">${totInv}</div></div>
+      <div class="stat"><div class="stat-label">Cheque groups</div><div class="stat-value">${gs.length}</div></div>
+      <div class="stat"><div class="stat-label">Avg / group</div><div class="stat-value">${(totInv/gs.length).toFixed(1)}</div></div>
+      <div class="stat"><div class="stat-label">Grand total</div><div class="stat-value" style="font-size:13px;padding-top:3px">${Math.round(grand).toLocaleString('en-IN')}</div></div>
+    </div>
+    ${buildCalendarSection(gs, holidayMap)}
+    <div class="section-title">Invoice detail table</div>
+    <div class="table-wrap"><table><thead><tr>
+      <th class="l">Invoice No</th><th>Inv Date</th><th>Tax</th><th>Before Tax</th>
+      <th>Cgst</th><th>Sgst</th><th>Igst</th><th>Tcs</th><th>Net</th>
+      <th>N*0.1%</th><th>Due Date</th><th>Days</th><th>Date</th><th>CH Amt</th><th>PDC 2%</th>
+    </tr></thead><tbody>${detRows}
+      <tr class="grand-total"><td class="l" colspan="8">Grand total</td>
+        <td>${Math.round(grand).toLocaleString('en-IN')}</td><td colspan="6"></td></tr>
+    </tbody></table></div>
+    <div class="section-title">Cheque summary table</div>
+    <div class="table-wrap"><table><thead><tr>
+      <th class="l">SL.NO</th><th class="l">CH-NO</th><th>DATE</th>
+      <th>CHEQUE VALUE</th><th>BILL VALUE</th><th>PROFIT-ADJ</th><th>NO OF ENTER</th><th class="l">NOTE</th>
+    </tr></thead><tbody>${sumRows}
+      <tr class="summary-total"><td class="l" colspan="3">TOTAL</td>
+        <td>${Math.round(grand).toLocaleString('en-IN')}</td><td></td><td></td><td></td><td></td></tr>
+    </tbody></table></div>
+    <div class="excel-note">The downloaded Excel has both tables on one sheet. Dates in red were shifted from a holiday to the next working day.</div>`;
+}
+
+// ─────────────────────────────────────────────
+//  Excel download (via Electron save dialog)
+// ─────────────────────────────────────────────
+async function downloadExcel() {
+  if (!groups) return;
+  const startCH = parseInt(document.getElementById('sch').value) || 412;
+  const payDays = parseInt(document.getElementById('payDays').value) || 60;
+  const wb = XLSX.utils.book_new();
+  const ws = {};
+  let r = 1;
+
+  const RED='FFCC0000',DRED='FF990000',LBLUE='FFBDD7EE',BLUE='FF2F75B6',DBLUE='FF1F4E79';
+  const WHITE='FFFFFFFF', BLACK='FF000000';
+
+  function cell(v, row, col, opts = {}) {
+    const addr = XLSX.utils.encode_cell({r:row-1, c:col-1});
+    const c = {v, t:typeof v==='number'?'n':'s'};
+    if (opts.numFmt) c.z = opts.numFmt;
+    if (opts.bold || opts.color || opts.bg || opts.align || opts.border || opts.wrapText) {
+      c.s = {};
+      if (opts.bold || opts.color || opts.size || opts.italic)
+        c.s.font = {bold:!!opts.bold, color:{rgb:opts.color||BLACK}, sz:opts.size||10, italic:!!opts.italic};
+      if (opts.bg) c.s.fill = {fgColor:{rgb:opts.bg}, patternType:'solid'};
+      if (opts.align) c.s.alignment = {horizontal:opts.align, vertical:'center', wrapText:!!opts.wrapText};
+      if (opts.border) { const bs = {style:'thin',color:{rgb:'FF000000'}}; c.s.border = {top:bs,bottom:bs,left:bs,right:bs}; }
+    }
+    ws[addr] = c;
+    if (row >= (ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).e.r + 1 : 0))
+      ws['!ref'] = XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:row-1, c:Math.max(col-1,(ws['!ref']?XLSX.utils.decode_range(ws['!ref']).e.c:0))}});
+  }
+
+  function setRef(maxR, maxC) { ws['!ref'] = XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:maxR-1,c:maxC-1}}); }
+  ws['!merges'] = [];
+
+  const detHdr = ['Invoice No','Invoice Date','Tax','Before Tax','Cgst','Sgst','Igst','Tcs','Net','N*0.1%','DUE DATE','NO OF DAYS','DATE','CH_AMOUNT','P.D.C 2%'];
+  detHdr.forEach((h,ci) => cell(h,r,ci+1,{bold:true,color:WHITE,bg:RED,align:'center',border:true,size:9}));
+  r++;
+
+  groups.forEach((g, gi) => {
+    g.records.forEach(rec => {
+      const pdc2 = parseFloat((rec.beforeTax*0.02).toFixed(2));
+      const nstar = parseFloat((rec.beforeTax*0.001).toFixed(3));
+      const rowData = [rec.invNo,fmt(rec.invDate),rec.tax,rec.beforeTax||'',rec.cgst||'',rec.sgst||'',rec.igst||'',rec.tcs||'',rec.net,nstar,fmt(g.chequeDate),60,'','',pdc2];
+      rowData.forEach((v,ci) => {
+        const isNum = typeof v === 'number';
+        cell(v,r,ci+1,{align:isNum?'right':'left',border:true,size:9,
+          color:(ci===10&&g.shifted)?DRED:undefined,bold:(ci===10&&g.shifted),
+          numFmt:isNum&&ci>=3?'#,##0.##':undefined});
+      });
+      r++;
+    });
+    const subNet = g.records.reduce((s,rec) => s+rec.net, 0);
+    for (let c2 = 1; c2 <= 15; c2++) {
+      let v = '';
+      if (c2===9) v = Math.round(subNet);
+      else if (c2===1) v = `Group ${gi+1} total (${g.records.length} invoices)`;
+      else if (c2===11) v = fmt(g.chequeDate);
+      else if (c2===12 && g.holidayNote) v = g.holidayNote;
+      cell(v,r,c2,{bold:true,color:(c2===11&&g.shifted)?DRED:DBLUE,bg:LBLUE,align:c2===9?'right':'left',border:true,size:9,wrapText:c2===12});
+    }
+    if (g.holidayNote) ws['!merges'].push({s:{r:r-1,c:11},e:{r:r-1,c:14}});
+    r++;
+  });
+
+  const totalNet = groups.reduce((s,g) => s + g.total, 0);
+  for (let c2 = 1; c2 <= 15; c2++) {
+    const v = c2===1?'GRAND TOTAL':c2===9?Math.round(totalNet):'';
+    cell(v,r,c2,{bold:true,color:WHITE,bg:DRED,align:c2===9?'right':'left',border:true,size:9});
+  }
+  r++; r++; r++;
+
+  const sumHdr = ['SL.NO','CH-NO','DATE','CHEQUE VALUE','BILL VALUE','PROFIT-ADJ','NO OF ENTER','NOTE'];
+  sumHdr.forEach((h,ci) => cell(h,r,ci+1,{bold:true,color:WHITE,bg:RED,align:'center',border:true,size:9}));
+  r++;
+
+  groups.forEach((g, gi) => {
+    const rowData = [gi+1, startCH+gi, fmt(g.chequeDate), Math.round(g.total), '', '', '', g.holidayNote];
+    rowData.forEach((v,ci) => {
+      cell(v,r,ci+1,{align:typeof v==='number'?'right':(ci===7?'left':'center'),border:true,size:9,
+        color:(ci===2&&g.shifted)?DRED:undefined,bold:(ci===2&&g.shifted),
+        numFmt:ci===3?'#,##0':undefined});
+    });
+    r++;
+  });
+
+  const sumTotData = ['TOTAL','','',Math.round(totalNet),'','','',''];
+  sumTotData.forEach((v,ci) => {
+    cell(v,r,ci+1,{bold:true,color:WHITE,bg:DRED,align:ci===3?'right':'center',border:true,size:9,numFmt:ci===3?'#,##0':undefined});
+  });
+  r++;
+
+  setRef(r, 15);
+  ws['!cols'] = [{wch:16},{wch:12},{wch:6},{wch:12},{wch:8},{wch:8},{wch:8},{wch:28},{wch:12},{wch:8},{wch:12},{wch:8},{wch:10},{wch:12},{wch:10}];
+  ws['!rows'] = [];
+  for (let i = 0; i < r; i++) ws['!rows'].push({hpt:14});
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Payment Processing');
+  const outName = fileName.replace(/\.[^.]+$/, '') + '_payment_processing.xlsx';
+  const buf = XLSX.write(wb, {type:'array', bookType:'xlsx'});
+  const result = await window.electronAPI.saveExcel(buf, outName);
+  if (result.success) {
+    msg(`✅ Saved to: ${result.filePath}`, 'success');
+  } else if (result.error) {
+    msg('Could not save file: ' + result.error);
+  }
+}
+
+function resetApp() {
+  rawData = null; allRec = null; groups = null; fileName = '';
+  document.getElementById('cfg').style.display = 'none';
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('dlBtn').style.display = 'none';
+  document.getElementById('fi').value = '';
+  clearMsg();
+}
+
+// ─────────────────────────────────────────────
+//  Init
+// ─────────────────────────────────────────────
+initHolidays();
+</script>
+</body>
+</html>
